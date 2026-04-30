@@ -77,6 +77,19 @@ If `pip install -e` fails on Windows script overwrite errors, run with `PYTHONPA
 
 After deploy, run through `docs/product_validation.md` and use test customers from `docs/test_customers.md`.
 
+### Push this folder to a new Space (Git)
+
+1. [Create a Space](https://huggingface.co/new-space): **Gradio** SDK, name it (e.g. `meridian-support`), create.
+2. In the Space **Settings → Repository secrets**, add `OPENROUTER_API_KEY` and `MCP_SERVER_URL` (same values as local `.env`), then **Save and rebuild** if the app already tried to start without them.
+3. In this repo (with `main` branch and a commit), add the Space as `origin` and push (use a [HF access token](https://huggingface.co/settings/tokens) with **write** as the password when Git asks):
+
+   ```bash
+   git remote add origin https://huggingface.co/spaces/<YOUR_USER>/<YOUR_SPACE_NAME>
+   git push -u origin main
+   ```
+
+4. Open the Space URL, wait for **Building** → **Running**, then test (Sign in, Chat, Good/Bad feedback). Use **Logs** for MCP/OpenRouter issues.
+
 ## OpenRouter
 
 API: `POST {OPENROUTER_BASE_URL}/chat/completions` with `httpx` only. Pick a **cost-effective** model via `OPENROUTER_MODEL` (e.g. flash/mini class).
