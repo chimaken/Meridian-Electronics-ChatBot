@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import inspect
 import logging
 import os
 from typing import Any
@@ -32,6 +33,17 @@ from meridian.ui.feedback import record_user_feedback
 logger = logging.getLogger(__name__)
 
 _AUTH_INITIAL = CustomerAuth().as_dict()
+
+
+def _chatbot_messages(*, height: int = 420) -> gr.Chatbot:
+    """OpenAI-style dict history: Gradio 5 requires ``type='messages'``; Gradio 6+ uses messages by default."""
+    try:
+        major = int(gr.__version__.split(".", 1)[0])
+    except (ValueError, IndexError):
+        major = 5
+    if major >= 6:
+        return gr.Chatbot(height=height)
+    return gr.Chatbot(height=height, type="messages")
 
 
 def _auth_banner_markdown(auth: CustomerAuth) -> str:
@@ -182,7 +194,7 @@ def build_ui() -> gr.Blocks:
                     logout_btn = gr.Button("Sign out", variant="secondary")
 
             with gr.Tab("Chat"):
-                chatbot = gr.Chatbot(height=420)
+                chatbot = _chatbot_messages(height=420)
                 msg = gr.Textbox(
                     label="Message",
                     placeholder="e.g. List my orders",
@@ -225,17 +237,32 @@ def main(demo: gr.Blocks | None = None) -> None:
     app = demo if demo is not None else build_ui()
     port = int(os.environ.get("PORT", "7860"))
     root = os.environ.get("GRADIO_ROOT_PATH", "").strip()
-    # Hugging Face Spaces: match reverse-proxy path; do not use share=True; hide API footer to avoid
-    # gradio_client schema mismatches when versions drift.
+    on_hf_spaces = os.environ.get("SYSTEM") == "spaces"
+
+    # Hugging Face Spaces: networking.url_ok(localhost) often fails in the container; Gradio then
+    # requires share=True unless we skip the check. Setting GRADIO_SHARE lets launch proceed; Gradio
+    # clears share again when ``space_id`` is detected (no public gradio.app tunnel).
+    if on_hf_spaces:
+        os.environ.setdefault("GRADIO_SHARE", "true")
+
     launch_kw: dict[str, Any] = {
         "server_name": "0.0.0.0",
         "server_port": port,
-        "share": False,
         "inbrowser": False,
-        "show_api": False,
     }
+    if not on_hf_spaces:
+        launch_kw["share"] = False
     if root:
         launch_kw["root_path"] = root
+
+    sig = inspect.signature(app.launch)
+    if "show_api" in sig.parameters:
+        launch_kw["show_api"] = False
+    elif "footer_links" in sig.parameters:
+        launch_kw["footer_links"] = []
+    if "_frontend" in sig.parameters and on_hf_spaces:
+        launch_kw["_frontend"] = False
+
     app.queue()
     app.launch(**launch_kw)
 

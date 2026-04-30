@@ -9,9 +9,8 @@ description = "Meridian Electronics customer support chatbot (MCP + OpenRouter +
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
-  "huggingface_hub>=0.16.4,<0.26",
-  "gradio==4.44.1",
-  "gradio-client==1.3.0",
+  "huggingface_hub>=0.33.5,<2.0",
+  "gradio==5.9.1",
   "httpx>=0.27.0",
   "mcp>=1.8.0",
   "pydantic-settings>=2.0.0",

@@ -1,9 +1,7 @@
 # Hugging Face Spaces + local pip installs — keep in sync with pyproject.toml dependencies.
-# Pin huggingface_hub: Gradio <6 imports HfFolder, removed in huggingface_hub 0.26+ (Space runtime ImportError).
-huggingface_hub>=0.16.4,<0.26
-# Pin gradio + gradio-client together: a newer gradio-client on HF breaks get_api_info (TypeError on schema).
-gradio==4.44.1
-gradio-client==1.3.0
+# Gradio 5.9.x + huggingface_hub>=0.33 (per gradio metadata); avoids gradio 4 / mismatched gradio-client api_info crashes on Spaces.
+huggingface_hub>=0.33.5,<2.0
+gradio==5.9.1
 httpx>=0.27.0
 mcp>=1.8.0
 pydantic-settings>=2.0.0
