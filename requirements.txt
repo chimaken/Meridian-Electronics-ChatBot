@@ -1,4 +1,6 @@
 # Hugging Face Spaces + local pip installs — keep in sync with pyproject.toml dependencies.
+# Pin huggingface_hub: Gradio <6 imports HfFolder, removed in huggingface_hub 0.26+ (Space runtime ImportError).
+huggingface_hub>=0.16.4,<0.26
 gradio>=4.44.0
 httpx>=0.27.0
 mcp>=1.8.0
