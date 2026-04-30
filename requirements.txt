@@ -1,7 +1,8 @@
 # Hugging Face Spaces + local pip installs — keep in sync with pyproject.toml dependencies.
-# Gradio 5.9.x + huggingface_hub>=0.33 (per gradio metadata); avoids gradio 4 / mismatched gradio-client api_info crashes on Spaces.
+# Pin gradio + gradio-client together (HF often resolves Gradio 6.x); auth state is JSON string to avoid api_info schema bugs.
 huggingface_hub>=0.33.5,<2.0
-gradio==5.9.1
+gradio==6.9.0
+gradio-client==2.3.0
 httpx>=0.27.0
 mcp>=1.8.0
 pydantic-settings>=2.0.0

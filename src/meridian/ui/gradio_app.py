@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import inspect
+import json
 import logging
 import os
 from typing import Any
@@ -32,7 +33,8 @@ from meridian.ui.feedback import record_user_feedback
 
 logger = logging.getLogger(__name__)
 
-_AUTH_INITIAL = CustomerAuth().as_dict()
+# Store JSON in gr.State (not dict): arbitrary-object schemas break gradio_client api_info on HF (~6.x).
+_AUTH_INITIAL_JSON = json.dumps(CustomerAuth().as_dict())
 
 
 def _chatbot_messages(*, height: int = 420) -> gr.Chatbot:
@@ -53,21 +55,31 @@ def _auth_banner_markdown(auth: CustomerAuth) -> str:
     return ""
 
 
-def _logout_auth() -> tuple[dict, str]:
+def _logout_auth() -> tuple[str, str]:
     fresh = CustomerAuth()
-    return fresh.as_dict(), _auth_banner_markdown(fresh)
+    return json.dumps(fresh.as_dict()), _auth_banner_markdown(fresh)
 
 
-async def _login(email: str, pin: str, previous: dict) -> tuple[dict, str]:
+def _parse_auth_json(raw: str) -> dict[str, Any]:
+    if not raw or not str(raw).strip():
+        return {}
+    try:
+        out = json.loads(raw)
+        return out if isinstance(out, dict) else {}
+    except json.JSONDecodeError:
+        return {}
+
+
+async def _login(email: str, pin: str, previous_json: str) -> tuple[str, str]:
     settings = get_settings()
-    prev = CustomerAuth.from_dict(previous)
+    prev = CustomerAuth.from_dict(_parse_auth_json(previous_json))
     auth = await verify_customer_pin_mcp(email or "", pin or "", settings)
     if not auth.verified:
         err = "Sign-in failed — check email and PIN."
         if prev.verified:
-            return prev.as_dict(), f"{_auth_banner_markdown(prev)}\n\n{err}"
-        return prev.as_dict(), err
-    return auth.as_dict(), _auth_banner_markdown(auth)
+            return json.dumps(prev.as_dict()), f"{_auth_banner_markdown(prev)}\n\n{err}"
+        return json.dumps(prev.as_dict()), err
+    return json.dumps(auth.as_dict()), _auth_banner_markdown(auth)
 
 
 def _message_content_to_text(content: Any) -> str:
@@ -123,12 +135,12 @@ def _append_turn_for_gradio_message_format(
     return out
 
 
-async def _respond(message: str, history: Any, auth_dict: dict) -> tuple[str, Any]:
+async def _respond(message: str, history: Any, auth_json: str) -> tuple[str, Any]:
     if not message or not str(message).strip():
         return "", history
     hist = list(history) if history else []
     turns = _coerce_history_to_tuples(hist)
-    auth = CustomerAuth.from_dict(auth_dict)
+    auth = CustomerAuth.from_dict(_parse_auth_json(auth_json))
     try:
         settings = get_settings()
         svc = ChatService(settings)
@@ -171,7 +183,7 @@ def build_ui() -> gr.Blocks:
     os.environ.setdefault("GRADIO_ANALYTICS_ENABLED", "0")
 
     with gr.Blocks(title="Meridian Electronics — Support") as demo:
-        auth_state = gr.State(_AUTH_INITIAL)
+        auth_state = gr.State(_AUTH_INITIAL_JSON)
 
         with gr.Tabs():
             with gr.Tab("Sign in"):
@@ -239,19 +251,12 @@ def main(demo: gr.Blocks | None = None) -> None:
     root = os.environ.get("GRADIO_ROOT_PATH", "").strip()
     on_hf_spaces = os.environ.get("SYSTEM") == "spaces"
 
-    # Hugging Face Spaces: networking.url_ok(localhost) often fails in the container; Gradio then
-    # requires share=True unless we skip the check. Setting GRADIO_SHARE lets launch proceed; Gradio
-    # clears share again when ``space_id`` is detected (no public gradio.app tunnel).
-    if on_hf_spaces:
-        os.environ.setdefault("GRADIO_SHARE", "true")
-
     launch_kw: dict[str, Any] = {
         "server_name": "0.0.0.0",
         "server_port": port,
         "inbrowser": False,
+        "share": False,
     }
-    if not on_hf_spaces:
-        launch_kw["share"] = False
     if root:
         launch_kw["root_path"] = root
 
@@ -260,8 +265,11 @@ def main(demo: gr.Blocks | None = None) -> None:
         launch_kw["show_api"] = False
     elif "footer_links" in sig.parameters:
         launch_kw["footer_links"] = []
+    # Spaces: skip localhost reachability check without GRADIO_SHARE (avoids tunnel warning).
     if "_frontend" in sig.parameters and on_hf_spaces:
         launch_kw["_frontend"] = False
+    if "ssr_mode" in sig.parameters:
+        launch_kw["ssr_mode"] = False
 
     app.queue()
     app.launch(**launch_kw)
