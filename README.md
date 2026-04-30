@@ -74,6 +74,7 @@ If `pip install -e` fails on Windows script overwrite errors, run with `PYTHONPA
    Optional: `OPENROUTER_MODEL`, `OPENROUTER_TIMEOUT_S`, etc. (see `.env.example`). Do not commit real keys; the app reads configuration from the environment the same way as local `.env`.
 5. **Hardware** — CPU basic tier is usually enough; raise tier if chat turns time out.
 6. **Run** — Spaces set `PORT` automatically; `app.py` uses `main(demo)` so the UI is built once.
+7. **Asyncio noise in logs** — Lines like `Exception ignored in: <function BaseEventLoop.__del__ ...> ValueError: Invalid file descriptor: -1` often appear when Gradio/uvicorn tears down temporary event loops in Docker/Linux. They are usually **benign** if the Space shows **Running** and the UI loads. They are unrelated to the older `get_api_info` / schema errors.
 
 After deploy, run through `docs/product_validation.md` and use test customers from `docs/test_customers.md`.
 
