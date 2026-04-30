@@ -1,0 +1,108 @@
+# Meridian Electronics — AI Engineer Assessment (Customer Support Chatbot)
+
+## 1. Business problem & ask (non‑negotiable)
+
+- **Company:** Meridian Electronics — monitors, keyboards, printers, networking, accessories.
+- **Problem:** Support is phone/email only; leadership wants an AI chatbot for **common** requests without giving the LLM direct DB access.
+- **Solution shape:** LLM-based chatbot that calls **existing business systems only via MCP** (backend team’s internal layer).
+- **Customer jobs-to-be-done:** check **product availability**, help **place orders**, **order history**, **authenticate returning customers** — only where MCP tools support these flows.
+- **Audience:** Engineering manager + **VP Customer Experience** — demo must be credible, secure-by-design, and cost-aware.
+- **Constraints:** **Cost-effective LLM** (Flash / mini / Haiku tier). **Minimum UI:** Gradio, Streamlit, or equivalent. **Minimum deploy:** e.g. Hugging Face Spaces; **bonus:** Vercel / GCP / AWS / Azure.
+- **MCP (assessment):** Connect via **Streamable HTTP**; URL and secrets come from **environment variables** only — never commit keys or paste real secrets into chat.
+- **Time & grading:** ~**3 hours**; **prioritization is scored**. **Videos:** Kickoff (+30 min), Mid (+1h45), Final (+3h). **Late:** penalty every **20 minutes**.
+
+Code and docs must show **understanding of this problem**, not a generic chatbot.
+
+---
+
+## 2. Functional requirements (what “working” means)
+
+- Discover MCP **tools** at runtime (no hard-coded “fake” business responses for real flows).
+- Support **multi-turn** support conversations where the brief expects them (auth → browse → order → confirmation style flows when tools allow).
+- **Authenticate** returning customers when MCP/tool contract requires it (tokens, IDs, or tool parameters — follow server semantics).
+- **Orders & catalog:** availability, ordering, order history as exposed by tools.
+- **Clear UX:** chat UI, errors users can understand, loading/error states where feasible.
+
+---
+
+## 3. Non-functional requirements (“production-ready” bar)
+
+- **Architecture:** Clear boundaries — UI / agent orchestration / MCP client / config / (optional) auth session layer; modules testable in isolation.
+- **Security:** No secrets in repo; env-based config; prompt-injection awareness; validate user input; **least privilege** relative to MCP capabilities; no leaking internal errors or PII to logs on purpose.
+- **Reliability:** Retries/timeouts for MCP where appropriate; structured errors.
+- **Observability:** LLM + app **logging/tracing/metrics** (e.g. Langfuse/LangSmith/OpenTelemetry) — enough to **prove** behavior in the final video.
+- **Testing:** **Automated tests** — happy paths, **edge cases**, and failure modes; **evaluations** or assertions where the brief provides scenarios; **no** “AI slop” untested code paths for critical behavior.
+- **Cost:** Model choice and prompts tuned for **low per-conversation cost**; mention trade-offs in README.
+- **Deployability:** Dockerfile / reproducible run. **Assessment** names a public demo minimum (e.g. **Hugging Face Spaces**); **this project’s checkpoints** use **Render** for the minimal stable URL, then **AWS** for the advanced path — pick what matches submission instructions if they differ.
+
+---
+
+## 4. MCP integration rules
+
+- **Transport:** Streamable HTTP (assessment). Base URL from **`MCP_SERVER_URL`** (or names the team agrees — document in README).
+- **Discovery:** Use MCP protocol to **list tools** and **invoke** by name with validated arguments (Pydantic or equivalent).
+- **No shortcuts:** Do not ship a demo that bypasses MCP for “real” business actions unless the brief explicitly allows mocks — and then **only** behind tests.
+
+---
+
+## 5. Engineering standards (senior bar)
+
+- **Python:** 3.11+ where applicable; strict typing; small pure functions; explicit error types where helpful.
+- **Tests:** Unit tests for MCP client adapters, tool argument validation, agent routing, and critical edge cases; integration tests if feasible without hitting prod MCP in CI (mocks/fixtures).
+- **Commits:** **Concise, imperative** messages; **checkpoint commits** at each milestone (see §8–§9).
+- **AI assistance:** Use Cursor to move fast, but **review every change** — structure, names, tests, and security; reject boilerplate that isn’t tested or integrated.
+
+---
+
+## 6. Evaluation & edge cases (required mindset)
+
+- Draft **success metrics** before coding (e.g. scenario checklist from brief + tool matrix).
+- **Edge cases:** invalid SKUs, empty search, missing auth, ambiguous requests, tool errors, timeouts, adversarial prompt attempts **as relevant to MCP + UX**.
+- Document how tests map to success criteria in README.
+
+---
+
+## 7. Architectures (mental model)
+
+**Minimal (fast prototype):** User → Chat UI → Agent (cost-effective LLM) → **MCP client** → Meridian MCP server → structured responses → UI. Config + secrets via env. Deploy **container** to **Render**.
+
+**Scalable (AWS):** Same logical layers; add managed secrets, observability backend, CI/CD, IaC — **Terraform** for networking and runtime; **Git** as source of truth for **application** and **infra** changes; **OIDC** or least-privilege CI role — **no reliance on clicking around AWS Console** for routine operations (bootstrap may still need one-time scripted setup documented).
+
+---
+
+## 8. Checkpoints — minimal path (Render)
+
+1. **Plan:** Confirm MCP tools + map to customer workflows; write functional/non-functional lists and test/eval plan.
+2. **Implement:** Thin vertical slice — MCP connect, agent, UI, **tests** for core path.
+3. **Observability:** LLM/app logging and metrics wired.
+4. **Containerize** + **Git workflow** with **rollback** (e.g. deploy by **image/git SHA**; rollback workflow redeploys **last known good**).
+5. **Deploy to Render** — **all verification for this phase on Render**, not “works only on laptop.”
+6. **Tag/version** stable minimal; **Video 2** (mid-point).
+7. **Stop further Render deploys** once stable — do not break the stable demo URL.
+
+---
+
+## 9. Checkpoints — advanced path (AWS + Terraform + Git)
+
+1. **Branch/strategy:** Advanced work **after** Render is frozen or on a dedicated branch — don’t destabilize minimal without intent.
+2. **Terraform:** VPC/runtime as needed, state backend (e.g. S3 + lock), ECR/ECS or App Runner (choose one path and document); **outputs** for URLs, ARNs, and **names** of secrets — **sensitive values** must be marked sensitive and **scrubbed** from docs before public repo; never commit tfvars with secrets.
+3. **CI/CD:** Pipeline applies Terraform and deploys app image; **same rollback idea** — deploy previous **tag/SHA**.
+4. **Testing on AWS** for this phase (not local-only).
+5. **Final checkpoint:** Tag release; **Video 3** (final presentation).
+
+---
+
+## 10. Deliverables checklist (assessment)
+
+- **GitHub** repo (public as required).
+- **Deployed URL** (Render minimal + AWS advanced when done).
+- **Screenshots** of solution in action.
+- **Three videos** on schedule; **Video 3** is the highest-weight pitch (demo + architecture + honesty).
+
+---
+
+## 11. Do / Don’t
+
+**Do:** Read tool schemas first; test edge cases; keep costs explicit; roll back via Git/deploy tags; write a README that reflects **this** project’s decisions.
+
+**Don’t:** Hardcode secrets; skip tests on critical paths; deploy untested changes to the **stable** Render URL after freeze; use console-click ops when Terraform + pipeline can do the job.
