@@ -224,7 +224,20 @@ def main(demo: gr.Blocks | None = None) -> None:
     """Run the server. Pass a pre-built `demo` to avoid rebuilding (e.g. from root `app.py`)."""
     app = demo if demo is not None else build_ui()
     port = int(os.environ.get("PORT", "7860"))
-    app.launch(server_name="0.0.0.0", server_port=port)
+    root = os.environ.get("GRADIO_ROOT_PATH", "").strip()
+    # Hugging Face Spaces: match reverse-proxy path; do not use share=True; hide API footer to avoid
+    # gradio_client schema mismatches when versions drift.
+    launch_kw: dict[str, Any] = {
+        "server_name": "0.0.0.0",
+        "server_port": port,
+        "share": False,
+        "inbrowser": False,
+        "show_api": False,
+    }
+    if root:
+        launch_kw["root_path"] = root
+    app.queue()
+    app.launch(**launch_kw)
 
 
 if __name__ == "__main__":
