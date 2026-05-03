@@ -102,6 +102,8 @@ python scripts/list_mcp_tools.py
 python scripts/list_mcp_tools.py --json
 ```
 
-## License
+## Screenshot
 
-Private / assessment use unless you add a license.
+![Meridian Electronics Chatbot Interface](screenshots/app_preview.png)
+
+*The Gradio interface featuring the integrated Sign-in tab (MCP PIN verification) and the active customer support chat session.*
